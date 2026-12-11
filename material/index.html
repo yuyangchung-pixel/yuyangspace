@@ -27,7 +27,7 @@ summary{cursor:pointer;color:var(--accent)}
 .code{display:flex;gap:8px;margin-top:8px}
 .code input{flex:1;min-width:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink)}
 .code button{border:0;border-radius:8px;padding:8px 14px;background:var(--accent);color:#fff;font:inherit;font-weight:700;cursor:pointer}
-.out{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:6px}
+.out{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:6px}
 .out div{background:var(--accent-soft);border-radius:10px;padding:10px;font-size:13px}
 .out b{display:block;color:var(--accent)}
 .warn{color:var(--warn)}
@@ -45,6 +45,7 @@ summary{cursor:pointer;color:var(--accent)}
       <div><b>圖檔</b>480×480 商品圖，一鍵下載</div>
       <div><b>大標</b>自動擷取商品名 7 字，可修改</div>
       <div><b>內文</b>亮點介紹 10 字，自己填</div>
+      <div><b>mid碼</b>新平台商品編號，自動轉換</div>
       <div><b>下單網址</b>商品頁連結</div>
     </div>
     <p class="hint" style="margin:10px 0 0">每一欄都有「複製」按鈕；「複製全部（表格）」可以直接貼進 Google 試算表或 Excel。</p>
@@ -86,7 +87,8 @@ summary{cursor:pointer;color:var(--accent)}
       <li>大標是把【限時購】、店名、表情符號等標籤拿掉後取前 7 字，偶爾會斷在怪的地方，請順手修一下。</li>
       <li>一次查很多商品時，iOPEN 可能會跳出驗證。看到提示後，重新整理頁面、通過驗證，再點一次書籤。</li>
       <li>圖片用的是商品主圖。有些主圖本身印著價格或「限時購」字樣，使用前請確認。</li>
-      <li class="warn">工具只會讀取 iOPEN 的商品頁與商品圖，不會把任何資料送到其他網站。</li>
+      <li>mid碼旁標「原始」的，是限時購或規格副本：它們沒有自己的 mid，工具改用原始商品轉換，上稿前請確認是同一商品。</li>
+      <li class="warn">工具只會讀取 iOPEN 的商品頁與商品圖，並把 P碼送到 Yahoo 的 mid 轉換服務查詢，不會送出其他資料。</li>
     </ul>
   </section>
 </div>
