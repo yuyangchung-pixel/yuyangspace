@@ -45,11 +45,14 @@
     '.ct{font:11px ui-monospace,Menlo,monospace;color:#66706b;text-align:right}.ct.over{color:#a14d00;font-weight:700}' +
     '.nm{font-size:12px;color:#66706b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
     '.note{font-size:12px}.warn{color:#a14d00}.bad{color:#b3261e}' +
+    '.chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:-2px 0 8px 62px}.chips .lb{font-size:11px;color:#66706b;margin-right:2px}' +
+    '.chip{border:1px solid #dfe3e0;background:#fff;border-radius:999px;padding:2px 9px;font-size:12px;color:#1c2420;cursor:pointer}.chip:hover{border-color:#00704a;color:#00704a}.chip.on{background:#e3f1ea;border-color:#00704a;color:#00704a}' +
+    '@media (max-width:560px){.chips{margin-left:0}}' +
     '@media (max-width:560px){.m{grid-template-columns:84px minmax(0,1fr);gap:8px}.ph{width:84px;height:84px}.f{grid-template-columns:48px minmax(0,1fr) auto}.ct{display:none}}' +
     '</style>' +
     '<div class="bg"><div class="box" role="dialog" aria-label="iOPEN 圖文素材工具">' +
     '<div class="top"><h1>iOPEN 圖文素材工具</h1><button class="x" id="x" title="關閉">✕</button></div>' +
-    '<p class="sub">貼上商品網址（可多個，每行一個，也可以直接貼 P碼），按「產生」。圖檔 480×480；大標（7 字）與內文（10 字）會自動產生，可以直接修改；mid碼自動轉換。</p>' +
+    '<p class="sub">貼上商品網址（可多個，每行一個，也可以直接貼 P碼），按「產生」。圖檔 480×480；大標（7 字）自動產生；內文（10 字）優先取商品名稱下方的小字，下方的短句點一下就能替換；都可以直接修改。mid碼自動轉換。</p>' +
     '<textarea id="in" placeholder="https://mall.iopenmall.tw/002666/index.php?action=product_detail&amp;prod_no=P0266611964150"></textarea>' +
     '<div class="row"><button class="btn" id="go">產生</button><button class="btn ghost" id="all" disabled>複製全部（表格）</button><button class="btn ghost" id="clr">清空</button>' +
     '<span class="st" id="st"></span><span class="toast" id="toast"></span></div>' +
@@ -153,6 +156,72 @@
     return out;
   }
 
+  /* @@notes-begin ---- 內文：優先用商品名稱下方的小字（商品說明 .Product_notes） ---- */
+  // 小字拆成一行一行
+  function notesLines(html) {
+    var s = String(html || '').replace(/<(br|\/p|\/div|\/li|\/h\d)[^>]*>/gi, '\n').replace(/<[^>]+>/g, '');
+    s = s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    return s.split(/\n/).map(function (l) { return l.trim(); }).filter(Boolean).slice(0, 20);
+  }
+  // 不適合當內文的句子：價格、下單須知、出貨、尺碼等
+  var NOTE_BAD = /\$|＄|元|價|折|優惠|免運|運費|下單|訂單|結帳|出貨|寄出|到貨|工作天|賣場|團購|門市|客服|注意|請勿|請在|敬請|感謝|謝謝|低消|限重|尺碼|尺寸表|版型|偏小|偏大|建議購買|退換|保固|發票|規格|編號|貨號|http|www|LINE|line|加入|聯絡|詢問|私訊|截止|預購|現貨|庫存|數量有限|售完|使用|撕開|取出|開封|拆開|為避免|為確保|佐證|若有|如有|如需|聯繫|取貨|退貨|期限|一單|每單|最多|限購|超商|宅配|配送|別錯過|錯過|快來|搶購|手刀|下殺|[一-鿿]{2}國$|^(台灣|日本|韓國|美國|西班牙|加拿大|澳洲|紐西蘭|法國|義大利|德國|英國|泰國|越南)$/;
+  // 只是欄位名稱、沒有賣點的標籤
+  var NOTE_GENERIC = /^(適用對象|適用|規格|材質|成分|產地|容量|尺寸|重量|顏色|保存方式|保存期限|有效期限|商品特色|商品介紹|產品特色|使用方式|使用方法|注意事項|內容物|包裝|品名|品牌|型號|特色|說明|規格說明)$/;
+  function cleanSeg(x) {
+    return String(x || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '')
+      .replace(/^[\s\d０-９]+[.、．)）]\s*/, '')
+      .replace(/[「」『』"“”《》〈〉【】\[\]〔〕()（）★☆◆◇●○■□▶►▸•・※#＃\/／~～*＊]/g, ' ')
+      .replace(/\s+/g, '').replace(/[!！?？。.…]+$/, '')
+      .replace(/^(還可以|也可以|可以|能夠|還能|也能|讓你|讓您|幫你|超級|非常|真的|就是|而且|並且|且|還|也|更|很|超)(?=[一-鿿]{2})/, '');
+  }
+  function pointScore(x) {
+    var best = 0;
+    POINTS.forEach(function (p) {
+      if (/^\(\\d/.test(p[0].source)) return;   // 數量（12片、30入）不算賣點
+      if (p[2] > best && new RegExp(p[0].source, p[0].flags.replace('g', '')).test(x)) best = p[2];
+    });
+    return best;
+  }
+  // 小字拆出的候選短句（含分數），依分數排序
+  function noteCands(lines, name) {
+    var nm = String(name || '').replace(/\s+/g, ''), out = [], seen = {};
+    function add(seg, line, isLabel) {
+      var x = cleanSeg(seg), n = len(x), zh = (x.match(/[一-鿿]/g) || []).length;
+      if (n < 3 || n > LIM.copy || zh < 2 || seen[x]) return;
+      if (NOTE_BAD.test(x) || NOTE_GENERIC.test(x)) return;
+      if (nm && nm.indexOf(x) >= 0 && n >= 6) return;          // 跟商品名稱重複的不用
+      seen[x] = 1;
+      out.push({ w: x, score: pointScore(x) + (isLabel ? 3 : 0) + Math.max(0, 3 - line), line: line });
+    }
+    lines.forEach(function (raw, li) {
+      var l = cleanSeg(raw) ? String(raw) : '';
+      if (nm && cleanSeg(l) && nm.indexOf(cleanSeg(l)) >= 0) return;   // 整行就是商品名稱
+      var parts = l.split(/[｜|：:]/), label = parts.length > 1 ? parts[0] : null, body = parts.length > 1 ? parts.slice(1).join(' ') : l;
+      if (label) add(label, li, true);
+      var whole = cleanSeg(body);
+      if (len(whole) <= LIM.copy) add(whole, li, false);
+      body.split(/[，,、；;。！!？?～~]|\s[×xX＋+]\s|×/).forEach(function (seg) { add(seg, li, false); });
+    });
+    return out.sort(function (a, b) { return b.score - a.score || a.line - b.line; });
+  }
+  // 預設內文：分數最高的一句；太短時再接一句（不同行、合計 10 字內）
+  var NOTE_MIN = 3;   // 分數低於這個的句子只列在選項，不當預設內文
+  function copyFromNotes(cands) {
+    if (!cands.length || cands[0].score < NOTE_MIN) return '';
+    var first = cands[0], out = first.w;
+    if (len(out) <= 5) {
+      for (var i = 1; i < cands.length; i++) {
+        var c = cands[i];
+        if (c.score < NOTE_MIN) break;
+        if (c.line === first.line && !(first.score >= 3 && c.score >= 3)) continue;
+        if (c.w.indexOf(out) >= 0 || out.indexOf(c.w) >= 0) continue;
+        if (len(out + '，' + c.w) <= LIM.copy) { out = out + '，' + c.w; break; }
+      }
+    }
+    return out;
+  }
+  /* @@notes-end */
+
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   var MID_API = 'https://api.bid.yahoo.com/api/item/v1/iom/migration/listings/';
@@ -204,7 +273,13 @@
     doc.querySelectorAll('script,style,template,noscript').forEach(function (e) { e.remove(); });
     out.soldout = /補貨中，可訂購時通知我|已售完/.test(doc.body ? doc.body.textContent : '');
     out.head = head(out.name);
-    out.copy = makeCopy(out.name, prod.description, out.head);
+    var nEl = doc.querySelector('.Product_notes');
+    out.notes = notesLines(nEl ? nEl.innerHTML : '');
+    out.cands = noteCands(out.notes, out.name).slice(0, 8).map(function (c) { return c.w; });
+    out.copy = copyFromNotes(noteCands(out.notes, out.name));
+    out.copyFrom = out.copy ? 'notes' : 'name';
+    if (!out.copy) out.copy = makeCopy(out.name, prod.description, out.head);   // 小字沒有可用的句子時，改從商品名稱挑賣點
+    if (!out.copy && out.cands.length) { out.copy = out.cands[0]; out.copyFrom = 'notes-weak'; }   // 都挑不到時，用小字的第一個短句，不留空
     return await addMid(out);
   }
   async function square(src) {
@@ -222,6 +297,14 @@
     return '<div class="f"><label for="' + k + n + '">' + label + '</label><input id="' + k + n + '" data-n="' + n + '" data-k="' + k + '" value="' + esc(v) + '" class="' + (o ? 'over' : '') + '" placeholder="' + (k === 'copy' ? '亮點介紹 10 字' : '') + '">' +
       '<span class="ct' + (o ? ' over' : '') + '">' + len(v) + '/' + LIM[k] + '</span><button class="btn ghost sm" data-cf="' + k + n + '">複製</button></div>';
   }
+  // 內文下方：小字拆出的短句，點一下替換內文
+  function chips(i, n) {
+    var c = (i.cands || []).filter(function (w) { return w; });
+    if (!c.length) return '<div class="chips"><span class="lb">' + (i.notes && i.notes.length ? '小字沒有適合的短句，內文改從商品名稱挑賣點' : '這個商品沒有小字，內文從商品名稱挑賣點') + '</span></div>';
+    return '<div class="chips"><span class="lb">小字：</span>' + c.map(function (w, k) {
+      return '<button class="chip' + (i.copy && i.copy.indexOf(w) >= 0 ? ' on' : '') + '" data-pick="' + n + '" data-w="' + esc(w) + '" title="點一下換成這句；按住 Shift 點，接在目前內文後面">' + esc(w) + '</button>';
+    }).join('') + '</div>';
+  }
   function render() {
     $('list').innerHTML = items.map(function (i, n) {
       if (i.loading) return '<div class="m"><div class="im"><span class="n">#' + (n + 1) + '</span><div class="ph">讀取中…</div></div><div class="nm">' + esc(i.pid) + '</div></div>';
@@ -237,7 +320,7 @@
       var ok = !i.off && !i.captcha && !i.skipped && !i.error;
       return '<div class="m"><div class="im"><span class="n">#' + (n + 1) + '</span><div class="ph">' + (i.img ? '<img src="' + i.img + '" alt="">' : (ok && i.image ? '圖片讀取失敗' : '無圖片')) + '</div>' +
         (i.img ? '<button class="btn sm" data-dl="' + n + '">下載圖片</button>' : '') + '</div><div>' +
-        (ok ? field(i, n, 'head', '大標') + field(i, n, 'copy', '內文') +
+        (ok ? field(i, n, 'head', '大標') + field(i, n, 'copy', '內文') + chips(i, n) +
           '<div class="f"><label for="mid' + n + '">mid碼</label><input id="mid' + n + '" class="mono" value="' + esc(i.mid || '') + '" placeholder="查無 mid" readonly><span class="ct">' + (i.mid && i.midFrom !== i.pid ? '原始' : '') + '</span><button class="btn ghost sm" data-cf="mid' + n + '">複製</button></div>' +
           '<div class="f"><label for="u' + n + '">下單網址</label><input id="u' + n + '" class="mono" value="' + esc(i.url) + '" readonly><span class="ct"></span><button class="btn ghost sm" data-cf="u' + n + '">複製</button></div>' : '') +
         '<div class="nm" title="' + esc(i.name || '') + '">' + esc(i.pid) + (i.price ? '・$' + esc(i.price) : '') + (i.name ? '・' + esc(i.name) : '') + '</div>' +
@@ -253,6 +336,13 @@
     $('all').disabled = !items.some(function (i) { return i.head !== undefined; });
   }
   root.addEventListener('click', function (e) {
+    var pk = e.target.closest('[data-pick]');
+    if (pk) {
+      var it = items[+pk.dataset.pick], w = pk.dataset.w;
+      it.copy = e.shiftKey && it.copy && it.copy.indexOf(w) < 0 ? it.copy + '，' + w : w;
+      render(); toast('內文：' + it.copy + (len(it.copy) > LIM.copy ? '（超過 ' + LIM.copy + ' 字）' : ''));
+      return;
+    }
     var c = e.target.closest('[data-cf]');
     if (c) { var v = $(c.dataset.cf).value; copyText(v, '：' + v.slice(0, 24)); return; }
     var d = e.target.closest('[data-dl]');
