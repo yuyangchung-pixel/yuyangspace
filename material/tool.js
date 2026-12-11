@@ -1,6 +1,6 @@
 /* iOPEN 圖文素材工具（書籤小工具）
- * 在 mall.iopenmall.tw 任一頁執行：貼商品網址 → 480×480 圖檔、大標（7 字）、內文（10 字）、下單網址。
- * 因為在 iOPEN 網站本身執行，讀商品頁與商品圖不會被瀏覽器擋。不會送出任何資料到其他網站。
+ * 在 mall.iopenmall.tw 任一頁執行：貼商品網址 → 480×480 圖檔、大標（7 字）、內文（10 字）、mid碼、下單網址。
+ * 因為在 iOPEN 網站本身執行，讀商品頁與商品圖不會被瀏覽器擋。mid 由 Yahoo 的轉換 API 查詢（只送出 P碼）。
  */
 (function () {
   'use strict';
@@ -49,7 +49,7 @@
     '</style>' +
     '<div class="bg"><div class="box" role="dialog" aria-label="iOPEN 圖文素材工具">' +
     '<div class="top"><h1>iOPEN 圖文素材工具</h1><button class="x" id="x" title="關閉">✕</button></div>' +
-    '<p class="sub">貼上商品網址（可多個，每行一個，也可以直接貼 P碼），按「產生」。圖檔 480×480；大標自動擷取商品名 7 字，可修改；內文請自己填 10 字。</p>' +
+    '<p class="sub">貼上商品網址（可多個，每行一個，也可以直接貼 P碼），按「產生」。圖檔 480×480；大標自動擷取商品名 7 字，可修改；內文請自己填 10 字；mid碼自動轉換。</p>' +
     '<textarea id="in" placeholder="https://mall.iopenmall.tw/002666/index.php?action=product_detail&amp;prod_no=P0266611964150"></textarea>' +
     '<div class="row"><button class="btn" id="go">產生</button><button class="btn ghost" id="all" disabled>複製全部（表格）</button><button class="btn ghost" id="clr">清空</button>' +
     '<span class="st" id="st"></span><span class="toast" id="toast"></span></div>' +
@@ -85,6 +85,31 @@
   }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
+  var MID_API = 'https://api.bid.yahoo.com/api/item/v1/iom/migration/listings/';
+  async function midOf(p) {
+    try {
+      var r = await fetch(MID_API + encodeURIComponent(p) + '/mid', { credentials: 'omit' });
+      if (r.status === 404) return { mid: null };
+      if (!r.ok) return { err: 'mid 查詢失敗（' + r.status + '）' };
+      var j = await r.json();
+      return { mid: j && j.id ? String(j.id) : null };
+    } catch (e) { return { err: 'mid 查詢連不上' }; }
+  }
+  async function addMid(out) {
+    var a = await midOf(out.pid);
+    out.mid = a.mid; out.midFrom = a.mid ? out.pid : null; out.midErr = a.err;
+    if (!a.mid && !a.err) {
+      // 限時購／規格副本沒有自己的 mid，改用商品圖檔名裡的原始商品 P碼
+      var alts = (out.image || '').match(/P\d{10,15}/g) || [];
+      for (var k = 0; k < alts.length; k++) {
+        if (alts[k] === out.pid) continue;
+        var b = await midOf(alts[k]);
+        if (b.mid) { out.mid = b.mid; out.midFrom = alts[k]; }
+        break;
+      }
+    }
+    return out;
+  }
   async function readItem(pid) {
     var url = productUrl(pid), out = { pid: pid, url: url };
     var r;
@@ -110,7 +135,7 @@
     out.soldout = /補貨中，可訂購時通知我|已售完/.test(doc.body ? doc.body.textContent : '');
     out.head = head(out.name);
     out.copy = '';
-    return out;
+    return await addMid(out);
   }
   async function square(src) {
     var r = await fetch(src, { credentials: 'include' });
@@ -136,10 +161,14 @@
       if (i.captcha) notes.push(['bad', '網站跳出驗證：請在這個分頁重新整理、通過驗證後再點書籤重試']);
       if (i.skipped) notes.push(['bad', '因網站驗證暫停，未讀取']);
       if (i.soldout) notes.push(['warn', '目前缺貨（補貨中）']);
+      if (i.midErr) notes.push(['bad', i.midErr]);
+      else if (i.head !== undefined && !i.mid) notes.push(['bad', '查無 mid']);
+      if (i.mid && i.midFrom && i.midFrom !== i.pid) notes.push(['warn', 'mid 由原始商品 ' + i.midFrom + ' 轉換（限時購／規格副本），上稿前請確認是同一商品']);
       var ok = !i.off && !i.captcha && !i.skipped && !i.error;
       return '<div class="m"><div class="im"><span class="n">#' + (n + 1) + '</span><div class="ph">' + (i.img ? '<img src="' + i.img + '" alt="">' : (ok && i.image ? '圖片讀取失敗' : '無圖片')) + '</div>' +
         (i.img ? '<button class="btn sm" data-dl="' + n + '">下載圖片</button>' : '') + '</div><div>' +
         (ok ? field(i, n, 'head', '大標') + field(i, n, 'copy', '內文') +
+          '<div class="f"><label for="mid' + n + '">mid碼</label><input id="mid' + n + '" class="mono" value="' + esc(i.mid || '') + '" placeholder="查無 mid" readonly><span class="ct">' + (i.mid && i.midFrom !== i.pid ? '原始' : '') + '</span><button class="btn ghost sm" data-cf="mid' + n + '">複製</button></div>' +
           '<div class="f"><label for="u' + n + '">下單網址</label><input id="u' + n + '" class="mono" value="' + esc(i.url) + '" readonly><span class="ct"></span><button class="btn ghost sm" data-cf="u' + n + '">複製</button></div>' : '') +
         '<div class="nm" title="' + esc(i.name || '') + '">' + esc(i.pid) + (i.price ? '・$' + esc(i.price) : '') + (i.name ? '・' + esc(i.name) : '') + '</div>' +
         notes.map(function (x) { return '<div class="note ' + x[0] + '">' + esc(x[1]) + '</div>'; }).join('') + '</div></div>';
@@ -169,8 +198,8 @@
     }
   });
   $('all').onclick = function () {
-    var rows = [['序號', '大標', '內文', '下單網址', 'P碼']];
-    items.forEach(function (i, n) { if (i.head !== undefined) rows.push([n + 1, i.head || '', i.copy || '', i.url, i.pid]); });
+    var rows = [['序號', '大標', '內文', 'mid碼', '下單網址', 'P碼']];
+    items.forEach(function (i, n) { if (i.head !== undefined) rows.push([n + 1, i.head || '', i.copy || '', i.mid || '', i.url, i.pid]); });
     copyText(rows.map(function (r) { return r.join('\t'); }).join('\n'), '全部（可貼到試算表）');
   };
   $('clr').onclick = function () { items = []; $('in').value = ''; try { localStorage.removeItem('iopen-mat:in'); } catch (e) {} render(); $('st').textContent = ''; };
@@ -188,7 +217,8 @@
       await sleep(800);
     }
     var ok = items.filter(function (i) { return i.head !== undefined; }).length;
-    $('st').textContent = '完成：' + items.length + ' 款，讀到 ' + ok + ' 款';
+    var mids = items.filter(function (i) { return i.mid; }).length;
+    $('st').textContent = '完成：' + items.length + ' 款，讀到 ' + ok + ' 款，mid ' + mids + ' 款';
     $('go').disabled = false;
   };
   render();
