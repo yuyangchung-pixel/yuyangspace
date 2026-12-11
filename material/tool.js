@@ -1,5 +1,5 @@
 /* iOPEN 圖文素材工具（書籤小工具）
- * 在 mall.iopenmall.tw 任一頁執行：貼商品網址 → 480×480 圖檔、大標（7 字）、內文（10 字）、mid碼、下單網址。
+ * 在 mall.iopenmall.tw 任一頁執行：貼商品網址 → 480×480 圖檔、大標（7 字）、內文（10 字，從商品名稱與描述挑賣點自動產生）、mid碼、下單網址。
  * 因為在 iOPEN 網站本身執行，讀商品頁與商品圖不會被瀏覽器擋。mid 由 Yahoo 的轉換 API 查詢（只送出 P碼）。
  */
 (function () {
@@ -49,7 +49,7 @@
     '</style>' +
     '<div class="bg"><div class="box" role="dialog" aria-label="iOPEN 圖文素材工具">' +
     '<div class="top"><h1>iOPEN 圖文素材工具</h1><button class="x" id="x" title="關閉">✕</button></div>' +
-    '<p class="sub">貼上商品網址（可多個，每行一個，也可以直接貼 P碼），按「產生」。圖檔 480×480；大標自動擷取商品名 7 字，可修改；內文請自己填 10 字；mid碼自動轉換。</p>' +
+    '<p class="sub">貼上商品網址（可多個，每行一個，也可以直接貼 P碼），按「產生」。圖檔 480×480；大標（7 字）與內文（10 字）會自動產生，可以直接修改；mid碼自動轉換。</p>' +
     '<textarea id="in" placeholder="https://mall.iopenmall.tw/002666/index.php?action=product_detail&amp;prod_no=P0266611964150"></textarea>' +
     '<div class="row"><button class="btn" id="go">產生</button><button class="btn ghost" id="all" disabled>複製全部（表格）</button><button class="btn ghost" id="clr">清空</button>' +
     '<span class="st" id="st"></span><span class="toast" id="toast"></span></div>' +
@@ -76,13 +76,83 @@
   }
   function storeCode(p) { return p.length > 14 ? p.slice(1, 7) : '0' + p.slice(1, 6); }
   function productUrl(p) { return 'https://mall.iopenmall.tw/' + storeCode(p) + '/index.php?action=product_detail&prod_no=' + p; }
+  /* ---- 大標（7 字）：拿掉標籤後，取第一段有 3 個以上中文字的詞，去掉前後的型號 ---- */
   function head(name) {
-    var s = name.replace(/【[^】]*】|\[[^\]]*\]|［[^］]*］|〔[^〕]*〕|《[^》]*》|\([^)]*\)|（[^）]*）/g, ' ')
+    var s = String(name || '').replace(/【[^】]*】|\[[^\]]*\]|［[^］]*］|〔[^〕]*〕|《[^》]*》|\([^)]*\)|（[^）]*）/g, ' ')
       .replace(/[\u{1F000}-\u{1FAFF}☀-➿️]/gu, ' ');
     TAGS.forEach(function (w) { s = s.split(w).join(' '); });
     var parts = s.split(/[\s/｜|,，、\-–—~～+＋!！]+/).filter(Boolean);
-    return Array.from(parts[0] || name).slice(0, LIM.head).join('');
+    var pick = parts.filter(function (p) { return (p.match(/[一-鿿]/g) || []).length >= 3; })[0] || parts[0] || String(name || '');
+    pick = pick.replace(/^[A-Za-z0-9.%]+(?=[一-鿿])/, '').replace(/(?:[一-鿿])[A-Za-z0-9.]+$/, function (m) { return m.charAt(0); });
+    return Array.from(pick).slice(0, LIM.head).join('');
   }
+
+  /* ---- 內文（亮點 10 字）：從商品名稱與描述找賣點詞，依重要程度挑 1–2 個 ---- */
+  // [比對規則, 產出文字, 重要程度]；產出文字可以是函式
+  var POINTS = [
+    [/贈\s*([^\s，,、。！!~～()（）【】\]\[]{2,4})/, function (m) { return '加贈' + m[1]; }, 10],
+    [/買\s*\d+\s*送\s*\d+/, function (m) { return m[0].replace(/\s/g, ''); }, 10],
+    [/防風.{0,6}(防潑水|防水)|(防潑水|防水).{0,6}防風/, '防風防潑水', 9],
+    [/防潑水|防水/, '防潑水', 8], [/防風/, '防風保暖', 7],
+    [/殺菌.{0,6}除臭|除臭.{0,6}殺菌/, '殺菌除臭', 9],
+    [/極暖|發熱|蓄熱/, '發熱保暖', 8], [/加絨|刷毛|鋪棉|磨毛/, '內裡加絨', 8],
+    [/仿羊絨|羊絨|喀什米爾/, '羊絨手感', 8], [/羊毛/, '羊毛材質', 7], [/羽絨/, '輕盈羽絨', 8],
+    [/抗UV|防曬|UPF|紫外線/i, '抗UV', 8], [/抗風|\d+級.{0,2}風/, '抗強風', 8], [/自動傘|自動開收|一鍵開收/, '自動開收', 7],
+    [/熱敷|溫熱|蒸氣/, '溫熱放鬆', 8], [/按摩|震動/, '按摩舒緩', 8], [/電熱|加熱/, '電熱保暖', 8],
+    [/USB|充電/i, 'USB充電', 6], [/定時/, '可定時', 6], [/恆溫|溫控|調溫/, '恆溫', 6], [/速熱|快速加熱|即熱/, '快速加熱', 7],
+    [/殺菌|除菌|抗菌/, '殺菌', 7], [/除臭|消臭/, '除臭', 7], [/除濕/, '除濕', 7], [/速乾|快乾/, '快速乾燥', 7],
+    [/靜音/, '靜音', 5], [/節能|省電/, '省電', 5], [/無線/, '無線', 5],
+    [/涼感|冰絲|冰涼/, '涼感舒適', 7], [/純棉/, '純棉親膚', 6], [/親膚/, '親膚舒適', 6], [/彈性|彈力/, '彈性好穿', 6],
+    [/顯瘦|修身/, '修身顯瘦', 6], [/寬鬆|oversize/i, '寬鬆好穿', 5], [/透氣/, '透氣', 5], [/百搭/, '百搭', 4],
+    [/厚底/, '厚底好走', 6], [/防滑/, '防滑', 6], [/一件式/, '一件式好穿', 6], [/三合一/, '三合一', 6],
+    [/便攜|攜帶|輕巧|迷你|羽量/, '輕巧好帶', 6], [/折疊|摺疊/, '可折疊', 5], [/大容量/, '大容量', 6],
+    [/保溫/, '保溫', 6], [/保冷/, '保冷', 6], [/不鏽鋼|不銹鋼/, '不鏽鋼', 5], [/耐用|耐磨/, '耐用', 4],
+    [/薰衣草|玫瑰|柚|香味|香氛|花香/, '多種香味', 5],
+    [/卡通|可愛|療癒/, '可愛造型', 6], [/午睡|午休/, '午休好用', 5], [/辦公/, '辦公室必備', 4],
+    [/送禮|禮盒|交換禮物/, '送禮首選', 6],
+    [/多色|色可選|色任選|[\d兩二三四五六七八九十]色/, '多色可選', 5], [/尺寸齊全|多尺寸|大尺碼/, '尺寸齊全', 5],
+    [/男女|中性|情侶/, '男女可穿', 4], [/兒童|童裝|小孩/, '孩子好穿', 4],
+    [/(\d+)\s*(入組|入|片|包|顆|罐)/, function (m) { return m[1] + m[2]; }, 4],
+    [/口袋/, '附口袋', 3], [/連帽/, '連帽設計', 3],
+    [/台灣製|MIT|台灣製造/i, '台灣製造', 4], [/日本製|日本進口/, '日本進口', 4], [/韓國|韓版/, '韓系', 3],
+    [/現貨/, '現貨供應', 2], [/台灣出貨|快速出貨|24h|24小時/i, '快速出貨', 2], [/免運/, '免運', 3]
+  ];
+  function makeCopy(name, desc, hd) {
+    var text = (name || '') + ' ' + String(desc || '').slice(0, 400);
+    function collect(skipHead) {
+      var found = [];
+      POINTS.forEach(function (p) {
+        var re = new RegExp(p[0].source, p[0].flags.replace('g', '') + 'g'), m, hit = null;
+        while ((m = re.exec(text))) {
+          if (skipHead && hd && hd.indexOf(m[0]) >= 0) continue;   // 大標已經講過的先不用
+          var a = m.index, b = m.index + m[0].length;
+          if (found.some(function (f) { return a < f.b && f.a < b; })) continue;   // 同一段字不重複用
+          hit = m; break;
+        }
+        if (!hit) return;
+        var w = typeof p[1] === 'function' ? p[1](hit) : p[1];
+        if (!w || found.some(function (f) { return f.w === w; })) return;
+        found.push({ w: w, score: p[2], a: hit.index, b: hit.index + hit[0].length });
+      });
+      return found.sort(function (x, y) { return y.score - x.score || x.a - y.a; });
+    }
+    function build(list) {
+      var out = '';
+      for (var i = 0; i < list.length; i++) {
+        var next = out ? out + '，' + list[i].w : list[i].w;
+        if (len(next) <= LIM.copy) out = next;
+        if (out.indexOf('，') >= 0) break;   // 最多兩個賣點
+      }
+      return out;
+    }
+    var out = build(collect(true));
+    if (out.indexOf('，') < 0) {           // 賣點不夠兩個時，大標講過的賣點也可以用
+      var more = collect(false).filter(function (f) { return out.indexOf(f.w) < 0; });
+      out = build((out ? [{ w: out }] : []).concat(more));
+    }
+    return out;
+  }
+
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   var MID_API = 'https://api.bid.yahoo.com/api/item/v1/iom/migration/listings/';
@@ -134,7 +204,7 @@
     doc.querySelectorAll('script,style,template,noscript').forEach(function (e) { e.remove(); });
     out.soldout = /補貨中，可訂購時通知我|已售完/.test(doc.body ? doc.body.textContent : '');
     out.head = head(out.name);
-    out.copy = '';
+    out.copy = makeCopy(out.name, prod.description, out.head);
     return await addMid(out);
   }
   async function square(src) {
