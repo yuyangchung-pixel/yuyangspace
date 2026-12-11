@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>iOPEN 圖文素材工具</title>
+<style>
+:root{--bg:#f5f6f4;--surface:#fff;--ink:#1c2420;--muted:#66706b;--line:#dfe3e0;--accent:#00704a;--accent-soft:#e3f1ea;--warn:#a14d00}
+@media (prefers-color-scheme:dark){:root{--bg:#121614;--surface:#1b201d;--ink:#e6ebe8;--muted:#9aa49f;--line:#2c3430;--accent:#3fbf86;--accent-soft:#1d3329;--warn:#f0a35c;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;font-size:15px;line-height:1.65}
+.wrap{max-width:760px;margin:0 auto;padding:32px 16px 60px}
+h1{font-size:26px;margin:0 0 6px}
+.lead{color:var(--muted);margin:0 0 24px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:16px}
+h2{font-size:17px;margin:0 0 10px;display:flex;align-items:center;gap:10px}
+h2 .no{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--surface);font-size:14px;align-items:center;justify-content:center;flex:none}
+ol,ul{margin:0;padding-left:1.3em}
+li{margin:4px 0}
+.bm{display:inline-block;margin:10px 0 6px;padding:12px 22px;border-radius:10px;background:var(--accent);color:#fff;font-weight:700;text-decoration:none;cursor:grab;box-shadow:0 2px 0 rgba(0,0,0,.15)}
+.bm:active{cursor:grabbing}
+.hint{font-size:13px;color:var(--muted)}
+kbd{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--bg)}
+details{margin-top:12px;font-size:14px}
+summary{cursor:pointer;color:var(--accent)}
+.code{display:flex;gap:8px;margin-top:8px}
+.code input{flex:1;min-width:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink)}
+.code button{border:0;border-radius:8px;padding:8px 14px;background:var(--accent);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.out{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:6px}
+.out div{background:var(--accent-soft);border-radius:10px;padding:10px;font-size:13px}
+.out b{display:block;color:var(--accent)}
+.warn{color:var(--warn)}
+@media (max-width:560px){.out{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>iOPEN 圖文素材工具</h1>
+  <p class="lead">貼上 iOPEN 商品網址，一次產出首頁圖文版位要用的素材。工具在你的瀏覽器裡執行，不用安裝軟體，也不用登入。</p>
+
+  <section>
+    <h2>會產出什麼</h2>
+    <div class="out">
+      <div><b>圖檔</b>480×480 商品圖，一鍵下載</div>
+      <div><b>大標</b>自動擷取商品名 7 字，可修改</div>
+      <div><b>內文</b>亮點介紹 10 字，自己填</div>
+      <div><b>下單網址</b>商品頁連結</div>
+    </div>
+    <p class="hint" style="margin:10px 0 0">每一欄都有「複製」按鈕；「複製全部（表格）」可以直接貼進 Google 試算表或 Excel。</p>
+  </section>
+
+  <section>
+    <h2><span class="no">1</span>安裝（只要做一次）</h2>
+    <ol>
+      <li>先把書籤列打開：Windows 按 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>，Mac 按 <kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>。</li>
+      <li>把下面這個綠色按鈕<b>拖曳</b>到書籤列上（不是點它）：</li>
+    </ol>
+    <a class="bm" id="bm" href="#" title="拖曳到書籤列">iOPEN 素材工具</a>
+    <p class="hint">拖不過去，或是用手機？展開下方說明，用手動新增書籤的方式安裝。</p>
+    <details>
+      <summary>手動新增書籤</summary>
+      <ol>
+        <li>複製下面這段文字。</li>
+        <li>在書籤列按右鍵 &gt;「新增網頁」（Chrome）或「加入書籤」。</li>
+        <li>名稱填「iOPEN 素材工具」，網址欄位貼上剛才複製的文字，儲存。</li>
+      </ol>
+      <div class="code"><input id="code" readonly aria-label="書籤網址"><button id="copy" type="button">複製</button></div>
+    </details>
+  </section>
+
+  <section>
+    <h2><span class="no">2</span>使用</h2>
+    <ol>
+      <li>打開 iOPEN Mall 的任一頁面（<a href="https://mall.iopenmall.tw/" target="_blank" rel="noopener">mall.iopenmall.tw</a>，首頁或任何商品頁都可以）。</li>
+      <li>點書籤列上的「iOPEN 素材工具」，頁面上會跳出素材面板。</li>
+      <li>貼上商品網址（可以一次貼多個，每行一個；也可以直接貼 P碼），按「產生」。</li>
+      <li>逐張下載圖片、逐欄複製文字；用完按右上角 ✕ 關閉。</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>小提醒</h2>
+    <ul>
+      <li>工具一定要在 iOPEN 的頁面上點才會動；在其他網站點會提示你先打開 iOPEN。</li>
+      <li>大標是把【限時購】、店名、表情符號等標籤拿掉後取前 7 字，偶爾會斷在怪的地方，請順手修一下。</li>
+      <li>一次查很多商品時，iOPEN 可能會跳出驗證。看到提示後，重新整理頁面、通過驗證，再點一次書籤。</li>
+      <li>圖片用的是商品主圖。有些主圖本身印著價格或「限時購」字樣，使用前請確認。</li>
+      <li class="warn">工具只會讀取 iOPEN 的商品頁與商品圖，不會把任何資料送到其他網站。</li>
+    </ul>
+  </section>
+</div>
+<script>
+var SRC = 'https://yuyangchung-pixel.github.io/yuyangspace/material/tool.js';
+var CDN = 'https://cdn.jsdelivr.net/gh/yuyangchung-pixel/yuyangspace@main/material/tool.js';
+var code = "javascript:(function(){var s=document.createElement('script');s.src='" + SRC + "?t='+Date.now();s.onerror=function(){var t=document.createElement('script');t.src='" + CDN + "';document.body.appendChild(t)};document.body.appendChild(s)})();";
+var bm = document.getElementById('bm');
+bm.setAttribute('href', code);
+bm.addEventListener('click', function (e) { e.preventDefault(); alert('請把這個按鈕「拖曳」到書籤列上，不要直接點。\n裝好之後，到 iOPEN Mall 的頁面再點書籤。'); });
+document.getElementById('code').value = code;
+document.getElementById('copy').onclick = function () {
+  var i = document.getElementById('code'); i.select();
+  var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  if (!ok && navigator.clipboard) navigator.clipboard.writeText(i.value);
+  this.textContent = '已複製'; var b = this; setTimeout(function () { b.textContent = '複製'; }, 2000);
+};
+</script>
+</body>
+</html>
